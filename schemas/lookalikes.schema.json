@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meow.artkitty.net/schemas/lookalikes.v1.json",
+  "title": "Lookalike Cross-Generational Pairing Schema",
+  "type": "object",
+  "required": ["lookalike_serial", "updated_at", "pairings"],
+  "properties": {
+    "lookalike_serial": { "type": "string", "pattern": "^lk-[0-9]{8}-[0-9]{4}$" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "pairings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "pair_id",
+          "status",
+          "left_subject",
+          "right_subject",
+          "kinship_label",
+          "caption"
+        ],
+        "properties": {
+          "pair_id": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["auto_suggested", "confirmed", "pinned_custom"]
+          },
+          "left_subject": {
+            "$ref": "#/$defs/subject"
+          },
+          "right_subject": {
+            "$ref": "#/$defs/subject"
+          },
+          "kinship_label": { "type": "string" },
+          "age_delta_months": { "type": "integer" },
+          "caption": { "type": "string" },
+          "card_preset": {
+            "type": "object",
+            "properties": {
+              "theme": { "type": "string", "default": "kawaiian_lavender" },
+              "aspect_ratio": { "type": "string", "default": "4:5" },
+              "privacy_mask_surnames": { "type": "boolean", "default": true }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "subject": {
+      "type": "object",
+      "required": ["person_id", "media_serial", "captured_at", "age_months"],
+      "properties": {
+        "person_id": { "type": "string" },
+        "media_serial": { "type": "string" },
+        "captured_at": { "type": "string" },
+        "age_months": { "type": "integer" },
+        "crop_box": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "Normalized [x, y, w, h] for portrait framing"
+        }
+      }
+    }
+  }
+}

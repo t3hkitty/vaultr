@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+r"""
+Vaultr Sidecar Placeholder Generator
+Emits <2 KB .vaultr.md stubs for Z:\kittlib\epub and Z:\kittlib\md
+so Android/WSL readers browse 16,300+ titles with zero local binary cache.
+r"""
+import hashlib
+import os
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+import yaml
+
+KITTLIB_ROOT = Path(r"Z:\kittlib")
+SUBDIRS = ("epub", "md")
+PLACEHOLDER_OUT = Path(r"M:\meow-vault\library\placeholders")
+METADATA_DB = KITTLIB_ROOT / "metadata.db"
+REMOTE_PREFIX = "z:kittlib"
+STREAM_PORT = 8766
+
+
+def fast_partial_md5(path: Path, chunk_size: int = 65536) -> str:
+    size = path.stat().st_size
+    h = hashlib.md5()
+    with path.open("rb") as f:
+        h.update(f.read(chunk_size))
+        if size > chunk_size:
+            f.seek(max(0, size - chunk_size))
+            h.update(f.read(chunk_size))
+    h.update(str(size).encode("utf-8"))
+    return h.hexdigest()
+
+
+def parse_title_author(stem: str) -> tuple[str, str]:
+    if " - " in stem:
+        title, author = stem.rsplit(" - ", 1)
+        return title.strip(), author.strip()
+    return stem.strip(), "Unknown"
+
+
+def load_db_index(db_path: Path) -> dict[str, dict]:
+    if not db_path.exists():
+        return {}
+    index = {}
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+        for row in conn.execute("SELECT rel_path, title, author, tags, series FROM books"):
+            index[row["rel_path"]] = dict(row)
+        conn.close()
+    except sqlite3.Error:
+        pass
+    return index
+
+
+def build_placeholder(file_path: Path, fmt: str, db_meta: dict) -> Path:
+    rel_from_kittlib = file_path.relative_to(KITTLIB_ROOT).as_posix()
+    title, author = parse_title_author(file_path.stem)
+    if db_meta:
+        title = db_meta.get("title") or title
+        author = db_meta.get("author") or author
+
+    stat = file_path.stat()
+    fp_md5 = fast_partial_md5(file_path)
+    out_dir = PLACEHOLDER_OUT / fmt
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stub_path = out_dir / f"{file_path.stem}.vaultr.md"
+
+    if stub_path.exists() and stub_path.stat().st_mtime >= stat.st_mtime:
+        return stub_path
+
+    frontmatter = {
+        "vaultr_schema": "1.0",
+        "type": "sidecar_placeholder",
+        "format": fmt,
+        "title": title,
+        "author": author,
+        "series": db_meta.get("series", ""),
+        "tags": db_meta.get("tags", []),
+        "binary_md5": fp_md5,
+        "byte_size": stat.st_size,
+        "remote_uri": f"{REMOTE_PREFIX}/{rel_from_kittlib}",
+        "stream_url": f"http://127.0.0.1:{STREAM_PORT}/stream/{rel_from_kittlib}",
+        "sidecar_sdr": f"{REMOTE_PREFIX}/{fmt}/{file_path.stem}.sdr",
+        "reading_state": {
+            "percent": 0.0,
+            "last_xpointer": "",
+            "status": "unread",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        },
+    }
+
+    body = (
+        f"---\n{yaml.safe_dump(frontmatter, sort_keys=False, allow_unicode=True)}---\n\n"
+        f"# {title}\n"
+        f"- **Author:** {author}\n"
+        f"- **Format:** `{fmt.upper()}` ({stat.st_size:,} bytes)\n"
+        f"- **Remote Source:** `{frontmatter['remote_uri']}`\n"
+    )
+    stub_path.write_text(body, encoding="utf-8")
+    return stub_path
+
+
+def scan_library() -> int:
+    db_index = load_db_index(METADATA_DB)
+    targets: list[tuple[Path, str, dict]] = []
+
+    for fmt in SUBDIRS:
+        folder = KITTLIB_ROOT / fmt
+        if not folder.exists():
+            continue
+        ext = f".{fmt}"
+        with os.scandir(folder) as it:
+            for entry in it:
+                if entry.is_file() and entry.name.lower().endswith(ext):
+                    p = Path(entry.path)
+                    rel = p.relative_to(KITTLIB_ROOT).as_posix()
+                    targets.append((p, fmt, db_index.get(rel, {})))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(build_placeholder, p, fmt, meta) for p, fmt, meta in targets]
+        for f in futures:
+            f.result()
+
+    return len(targets)
+
+
+if __name__ == "__main__":
+    count = scan_library()
+    print(f"[Vaultr] Indexed {count} library items into {PLACEHOLDER_OUT}")

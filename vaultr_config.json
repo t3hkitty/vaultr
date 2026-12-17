@@ -1,0 +1,9 @@
+{
+  "kittlib_root": "Z:\\kittlib",
+  "sidecar_zip_path": "M:\\meow-vault\\library\\vaultr-sidecars.zip",
+  "loose_sidecar_dir": "",
+  "staging_dir": "",
+  "overwrite_existing_yaml": false,
+  "preserve_alternate_formats": true,
+  "showAdvancedStubs": false
+}

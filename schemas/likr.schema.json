@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meow.artkitty.net/schemas/likr.v1.json",
+  "title": "Likr Polymorphic Similarity & Art Guard Schema",
+  "type": "object",
+  "required": ["likr_serial", "updated_at", "graph_entries"],
+  "properties": {
+    "likr_serial": { "type": "string", "pattern": "^likr-[0-9]{8}-[0-9]{4}$" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "creator_safeguards": {
+      "type": "object",
+      "properties": {
+        "artist_id": { "type": "string" },
+        "artist_display": { "type": "string" },
+        "monitored_artworks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["artwork_serial", "title", "phash_hex", "dhash_hex"],
+            "properties": {
+              "artwork_serial": { "type": "string" },
+              "title": { "type": "string" },
+              "phash_hex": { "type": "string" },
+              "dhash_hex": { "type": "string" },
+              "license_allowed_remixes": { "type": "boolean", "default": false },
+              "alert_on_unlicensed_match": { "type": "boolean", "default": true }
+            }
+          }
+        }
+      }
+    },
+    "graph_entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["domain", "seed_id", "matched_id", "similarity_score", "rationale"],
+        "properties": {
+          "domain": {
+            "type": "string",
+            "enum": ["lookalike", "readalike", "soundalike", "watchalike"]
+          },
+          "seed_id": { "type": "string" },
+          "matched_id": { "type": "string" },
+          "similarity_score": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          },
+          "shared_features": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "rationale": { "type": "string" },
+          "art_guard_violation": {
+            "type": "object",
+            "properties": {
+              "flagged": { "type": "boolean" },
+              "detected_url": { "type": "string" },
+              "hamming_distance": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

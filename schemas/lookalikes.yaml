@@ -1,0 +1,24 @@
+lookalike_serial: "lk-20261130-1412"
+updated_at: "2026-11-30T14:12:00-08:00"
+pairings:
+  - pair_id: "lk-jimena-grandma-01"
+    status: "confirmed" # auto_suggested | confirmed | pinned_custom
+    left_subject:
+      person_id: "p-jimena"
+      media_serial: "20261115-1620"
+      captured_at: "2026-11-15T16:20:00-08:00"
+      age_months: 62
+      crop_box: [0.22, 0.14, 0.58, 0.62] # normalized [x, y, w, h] for portrait framing
+    right_subject:
+      person_id: "p-grandma"
+      media_serial: "19640512-0000"
+      captured_at: "1964-05-12T00:00:00-08:00"
+      age_months: 60
+      crop_box: [0.25, 0.18, 0.55, 0.60]
+    kinship_label: "Granddaughter & Grandma"
+    age_delta_months: 2
+    caption: "Jimena at age 5 vs. Grandma at age 5!"
+    card_preset:
+      theme: "kawaiian_lavender" # #8B5CF6 / #C4B5FD / #1E1B4B
+      aspect_ratio: "4:5"
+      privacy_mask_surnames: true

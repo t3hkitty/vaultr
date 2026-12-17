@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vaultr ⚡ — Sidecar Generator, Inspector &amp; Vault Settings</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+  <link rel="stylesheet" href="/app/vaultr-app.css" />
+</head>
+<body>
+  <div class="vaultr-shell">
+    <!-- Plump Cat-Eared Header -->
+    <header class="vaultr-header plump-card">
+      <div class="brand-group">
+        <span class="cat-ears" aria-hidden="true">🐱</span>
+        <div>
+          <h1 class="brand-title">Vaultr ⚡</h1>
+          <p class="brand-sub">Sidecar Generator, Inspector &amp; Vault Settings</p>
+        </div>
+        <span id="health-pill" class="pill pill-warn">Connecting...</span>
+      </div>
+
+      <div class="header-controls">
+        <input id="search-input" class="plump-input" type="search" placeholder="Search path, title, author, #tag..." />
+        <select id="sort-select" class="plump-select" title="Sort order">
+          <option value="added_at_desc">Date Added ↓ (Newest)</option>
+          <option value="added_at_asc">Date Added ↑ (Oldest)</option>
+          <option value="path">Path A→Z</option>
+          <option value="size">Size ↓</option>
+        </select>
+        <button id="btn-refresh" class="plump-btn btn-accent">↻ Refresh</button>
+        <button id="btn-sdr-sync" class="plump-btn btn-lavender hidden" data-stub="true">📖 Sync SDR</button>
+      </div>
+    </header>
+
+    <div id="warning-banner" class="warning-banner hidden"></div>
+
+    <!-- Main Workspace -->
+    <div class="vaultr-body">
+      <!-- Left Shelves Sidebar -->
+      <aside class="shelves-sidebar plump-card">
+        <h2 class="sidebar-title">Shelves</h2>
+        <nav id="shelves-list" class="shelves-nav"></nav>
+
+        <h2 class="sidebar-title mt-4">Virtual Folders</h2>
+        <div id="vfolders-list" class="shelves-nav"></div>
+      </aside>
+
+      <!-- Main Tabbed Content -->
+      <main class="main-panel plump-card">
+        <div class="tabs-bar">
+          <button class="tab-btn active" data-tab="generator">⚡ Sidecar Generator</button>
+          <button class="tab-btn" data-tab="browse">📂 Browse</button>
+          <button class="tab-btn" data-tab="sidecar">🏷️ Sidecar Inspector</button>
+          <button class="tab-btn" data-tab="settings">⚙️ Settings</button>
+          <button class="tab-btn" data-tab="faq">❓ Guidelines &amp; FAQ</button>
+          <button class="tab-btn hidden" data-tab="dedupe" data-stub="true">👯 Dedupe</button>
+          <button class="tab-btn hidden" data-tab="rclone" data-stub="true">☁️ Rclone</button>
+          <button class="tab-btn hidden" data-tab="extensions" data-stub="true">🧩 Extensions</button>
+        </div>
+
+        <!-- Tab: Sidecar Generator (Primary) -->
+        <section id="tab-generator" class="tab-pane active">
+          <p class="muted-text">
+            Scans your configured source folders (<code>kittlib_root\epub</code>, <code>kittlib_root\md</code>, or <code>staging_dir</code>) for books missing a <code>.vaultr.md</code> YAML sidecar and writes them live into <code>vaultr-sidecars.zip</code> (or your loose sidecar folder). Generating sidecars is non-destructive and never modifies your original books.
+          </p>
+          <div class="toolbar-row">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btn-scan-missing" class="plump-btn btn-lavender">🔍 Scan for Missing Sidecars</button>
+              <button id="btn-generate-live" class="plump-btn btn-accent">⚡ Generate Missing Sidecars</button>
+            </div>
+            <button class="plump-btn-sm" onclick="document.querySelector('[data-tab=settings]').click()">⚙️ Open Settings</button>
+          </div>
+          <div id="gen-summary" class="summary-strip hidden"></div>
+          <div id="gen-empty" class="file-row hidden"></div>
+          <div id="gen-results" class="file-list"></div>
+        </section>
+
+        <!-- Tab: Browse -->
+        <section id="tab-browse" class="tab-pane">
+          <div class="toolbar-row">
+            <span id="browse-count" class="muted-text">0 items</span>
+            <div class="batch-actions">
+              <input id="batch-vfolder-input" class="plump-input-sm" type="text" placeholder="Add to Virtual Folder..." />
+              <button id="btn-batch-vfolder" class="plump-btn-sm btn-lavender">Assign Selected</button>
+            </div>
+          </div>
+          <div id="file-list" class="file-list"></div>
+        </section>
+
+        <!-- Tab: Sidecar Inspector -->
+        <section id="tab-sidecar" class="tab-pane">
+          <p class="muted-text">
+            Edit <code>tags</code>, <code>virtual_folders</code>, and <code>notes</code> for any indexed item. Saves write atomically (<code>.tmp</code> + replace or <code>VaultrZipStore</code>) without touching your original EPUB/Markdown files.
+          </p>
+          <div id="sidecar-empty" class="muted-text">Select a file in <strong>📂 Browse</strong> and click <strong>🏷️ Sidecar</strong> to inspect &amp; edit its metadata.</div>
+          <form id="sidecar-form" class="sidecar-form hidden">
+            <div class="form-row">
+              <label>Sidecar Path</label>
+              <input id="sc-path" class="plump-input" type="text" readonly />
+            </div>
+            <div class="form-row">
+              <label>Tags (comma-separated)</label>
+              <input id="sc-tags" class="plump-input" type="text" placeholder="scifi, classics" />
+            </div>
+            <div class="form-row">
+              <label>Virtual Folders (comma-separated)</label>
+              <input id="sc-vfolders" class="plump-input" type="text" placeholder="Reading List, Favorites" />
+            </div>
+            <div class="form-row">
+              <label>Notes</label>
+              <textarea id="sc-notes" class="plump-textarea" rows="5"></textarea>
+            </div>
+            <button type="submit" class="plump-btn btn-accent">💾 Save Sidecar Atomically</button>
+          </form>
+        </section>
+
+        <!-- Tab: Settings -->
+        <section id="tab-settings" class="tab-pane">
+          <p class="muted-text">
+            Configure your library, sidecar archive, and staging paths. Changes save to <code>vaultr_config.json</code> and immediately reload the sidecar index.
+          </p>
+          <form id="settings-form" class="sidecar-form">
+            <div class="form-row">
+              <label>Kittlib Root (<code>Z:\kittlib</code> — scans <code>\epub</code> &amp; <code>\md</code>) <span id="st-kittlib_root" class="pill pill-warn">...</span></label>
+              <input id="cfg-kittlib_root" class="plump-input" type="text" />
+              <div style="display:flex;gap:8px;margin-top:4px;">
+                <span id="st-kittlib_epub" class="pill pill-warn">epub: ...</span>
+                <span id="st-kittlib_md" class="pill pill-warn">md: ...</span>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>Sidecar Zip Archive (<code>vaultr-sidecars.zip</code>) <span id="st-sidecar_zip_path" class="pill pill-warn">...</span></label>
+              <input id="cfg-sidecar_zip_path" class="plump-input" type="text" />
+            </div>
+            <div class="form-row">
+              <label>Loose Sidecar Directory (optional) <span id="st-loose_sidecar_dir" class="pill pill-warn">...</span></label>
+              <input id="cfg-loose_sidecar_dir" class="plump-input" type="text" placeholder="Optional: M:\meow-vault\library\placeholders" />
+            </div>
+            <div class="form-row">
+              <label>Staging Directory (optional incoming folder) <span id="st-staging_dir" class="pill pill-warn">...</span></label>
+              <input id="cfg-staging_dir" class="plump-input" type="text" placeholder="Optional: C:\Staging\books" />
+            </div>
+            <div class="toolbar-row">
+              <label><input id="cfg-overwrite_existing_yaml" type="checkbox" /> Overwrite existing <code>.yaml</code> sidecars</label>
+              <label><input id="cfg-preserve_alternate_formats" type="checkbox" checked /> Preserve alternate formats (<code>.kra</code>, <code>.png</code>, <code>.jpg</code>, <code>.svg</code>, manga, audiobooks)</label>
+              <label><input id="cfg-showAdvancedStubs" type="checkbox" /> Show advanced stub tabs</label>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="submit" class="plump-btn btn-accent">💾 Save &amp; Reload</button>
+              <button type="button" id="btn-reset-config" class="plump-btn btn-lavender">↺ Reset Defaults</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Tab: Guidelines & FAQ -->
+        <section id="tab-faq" class="tab-pane">
+          <div class="file-row">
+            <div>
+              <div class="file-title">1. What is a sidecar, and where is it saved?</div>
+              <div class="file-meta">A sidecar is a lightweight <code>.vaultr.md</code> / <code>.yaml</code> metadata file (title, MD5, tags, virtual folders, notes) stored separately from your books. By default Vaultr packs all sidecars into <code>M:\meow-vault\library\vaultr-sidecars.zip</code> so your vault stays clutter-free; you can also set a <code>Loose Sidecar Directory</code> in Settings.</div>
+            </div>
+          </div>
+          <div class="file-row">
+            <div>
+              <div class="file-title">2. Why didn't my imported titles show up in Kittlibr Search yet?</div>
+              <div class="file-meta">Kittlibr and Vaultr read from the sidecar index rather than crawling <code>Z:\kittlib</code> live. After adding new books, open <strong>⚡ Sidecar Generator</strong>, click <strong>🔍 Scan for Missing Sidecars</strong>, and click <strong>⚡ Generate Missing Sidecars</strong> to index them immediately.</div>
+            </div>
+          </div>
+          <div class="file-row">
+            <div>
+              <div class="file-title">3. Will sidecar generation overwrite my existing <code>.yaml</code> files or alternate format files?</div>
+              <div class="file-meta">No. <code>overwrite_existing_yaml</code> is <strong>off</strong> by default so existing sidecars are skipped, and <code>preserve_alternate_formats</code> is <strong>on</strong> by default so <code>.kra</code>, <code>.png</code>, <code>.jpg</code>, <code>.svg</code>, manga, light novels, and audiobooks are never deleted or overwritten.</div>
+            </div>
+          </div>
+          <div class="file-row">
+            <div>
+              <div class="file-title">4. How do I update paths when a drive (<code>Z:</code> / <code>M:</code>) isn't mounted or changes?</div>
+              <div class="file-meta">Open <strong>⚙️ Settings</strong>, check the green/amber status pills next to each path, update the drive letter or folder path, and click <strong>💾 Save &amp; Reload</strong>.</div>
+            </div>
+          </div>
+          <div class="file-row">
+            <div>
+              <div class="file-title">5. Why are Dedupe / Rclone / SDR / Extensions hidden right now?</div>
+              <div class="file-meta">They are parked intentionally behind <code>showAdvancedStubs: false</code> in <code>vaultr_config.json</code> so the workspace stays focused on reliable sidecar generation, configuration, and inspection. You can toggle them on anytime in <strong>⚙️ Settings</strong>.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Parked Stubs (hidden unless showAdvancedStubs: true) -->
+        <section id="tab-dedupe" class="tab-pane">
+          <div class="toolbar-row">
+            <p class="muted-text">Safe MD5 Deduplication — dry-run quarantine preview.</p>
+            <button id="btn-run-dedupe" class="plump-btn btn-accent">🔍 Scan MD5 Clusters</button>
+          </div>
+          <div id="dedupe-summary" class="summary-strip hidden"></div>
+          <div id="dedupe-results" class="dedupe-list"></div>
+        </section>
+
+        <section id="tab-rclone" class="tab-pane">
+          <div class="rclone-grid">
+            <div class="form-row"><label>Action</label><select id="rc-action" class="plump-select"><option value="lsf">lsf</option><option value="copyto">copyto</option><option value="cat">cat</option><option value="files-from">copy</option></select></div>
+            <div class="form-row"><label>Remote</label><input id="rc-remote" class="plump-input" type="text" value="koofr:" /></div>
+            <div class="form-row"><label>Remote Path</label><input id="rc-path" class="plump-input" type="text" /></div>
+            <div class="form-row"><label>Destination</label><input id="rc-dest" class="plump-input" type="text" value="./downloads/" /></div>
+          </div>
+          <div class="toolbar-row mt-4">
+            <label><input id="rc-dryrun" type="checkbox" /> Dry-Run</label>
+            <button id="btn-rc-build" class="plump-btn btn-lavender">Build Command</button>
+            <button id="btn-rc-exec" class="plump-btn btn-accent">▶ Run Command</button>
+          </div>
+          <pre id="rc-output" class="code-box"></pre>
+        </section>
+
+        <section id="tab-extensions" class="tab-pane">
+          <div class="adb-card">
+            <h3>📱 Android OnePlus 11 (Wireless / USB ADB)</h3>
+            <code>adb reverse tcp:8766 tcp:8766</code>
+            <button id="btn-copy-adb" class="plump-btn-sm btn-lavender">Copy</button>
+          </div>
+          <div id="extensions-list" class="ext-grid mt-4"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Collapsible Log Drawer -->
+    <footer class="log-drawer plump-card">
+      <div class="log-header">
+        <span>🐾 Structured Activity Log</span>
+        <button id="btn-clear-logs" class="plump-btn-sm">Clear</button>
+      </div>
+      <div id="log-entries" class="log-entries"></div>
+    </footer>
+  </div>
+
+  <!-- Native Preview Modal -->
+  <div id="preview-modal" class="modal-backdrop hidden">
+    <div class="modal-card plump-card">
+      <div class="modal-header">
+        <h3 id="preview-title">Preview</h3>
+        <div class="modal-actions">
+          <button id="btn-rotate-img" class="plump-btn-sm btn-lavender hidden">↻ Rotate 90°</button>
+          <a id="btn-stream-link" class="plump-btn-sm btn-accent hidden" target="_blank" rel="noopener">▶ Stream</a>
+          <button id="btn-close-modal" class="plump-btn-sm">✕</button>
+        </div>
+      </div>
+      <div id="preview-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/app/vaultr-app.js"></script>
+</body>
+</html>

@@ -70,6 +70,15 @@ Surgical commands constructed on demand:
 - Integrates with `host.log({ timestamp, level, source: 'vaultr', stage, message, meta })`.
 - Implements `enable(targetSlot)` and `disable()` for clean activation/unmounting without leaving leftover DOM nodes or altering core Markdown rendering.
 
+### 6. Headless KOReader + Calibre CLI + Openlib Extended -> AnyMD/Vaultr Bridge
+Zero-GUI pipeline designed to index and sync 16,000+ books safely with binary MD5 identity, single-line comma-separated `tags:`, Pacific Standard Time (`-08:00` PST) `[YYYYMMDD-HHMM]` logs, and atomic `.tmp` -> rename updates to `.vaultr/zettel_sidecars.zip` and `manifest/object_db.json`:
+
+- **`scripts/batch_process_16k.py`**: Multi-worker ebook indexer computing streaming binary MD5 + KOReader partial MD5, ingesting unindexed EPUBs into a headless Calibre library via `calibredb add`, enriching missing metadata via `ebook-meta` and `OpenlibExtended` / `metadata_poller.py` cache files, and committing atomic batches with resume checkpoints (`.vaultr/processed_md5s.txt`).
+- **`scripts/koreader_to_anymd.py`**: Pure-Python Lua parser for `*.sdr/metadata.*.lua` sidecars extracting `percent_finished`, `summary.status` (`reading` / `complete`), `summary.rating`, and `annotations`. Atomically updates `sidecars/<md5>.yaml` and `manifest/object_db.json` (projecting `By Status/Reading` and `By Status/Finished` for `VaultrDAV`) and idempotently appends new highlights (`<!-- id:kr_<hash> -->`) to today's Pacific Time `YYYY-MM-DD.md`.
+- **`scripts/koreader_calibre_anymd_bridge.py`**: Unified CLI entrypoint (`batch`, `koreader`, `sync-all`, `serve`, `init-config`, `status`) with relative `./vault` defaults and optional `.vaultr/bridge_config.yaml` local overrides (e.g., `M:\meow-vault` and `Z:\kittlib`).
+- **`scripts/start_calibre_headless_server.ps1`**: Launches headless `calibre-server.exe` + the unified LAN gateway on port `8080` exposing both `/opds` (browse all 16k+ books in KOReader without local copies) and `/kosync` (binary-MD5 reading progress sync), plus `-RegisterLogonTask` for Windows startup automation.
+- **`koreader/patches/2-anymd-quick-send.lua`**: KOReader User Patch hooking into both the Highlight Popup Menu and Top Tools Menu to push highlights or reading progress straight into `YYYY-MM-DD.md` over WebDAV.
+
 ---
 
 ## Development & Testing
@@ -83,4 +92,18 @@ npm run build
 
 # Run unit and smoke tests
 npm test
+
+# Run headless KOReader + Calibre CLI + AnyMD bridge tests
+python -m unittest discover -s tests -p "test_koreader_calibre_bridge.py" -v
 ```
+
+---
+
+## Mandatory FOSS Attribution & License Compliance
+
+In accordance with open-source licensing terms, the Vaultr headless bridge incorporates or invokes the following open-source projects:
+
+- **[PyYAML](https://pyyaml.org/) (MIT)**: Safe YAML serialization and parsing for `<md5>.yaml` sidecars and `.vaultr/bridge_config.yaml`.
+- **[Calibre CLI (`calibredb`, `calibre-server`, `ebook-meta`)](https://calibre-ebook.com/) (GPL-3.0)**: Invoked strictly as external headless CLI subprocesses for library ingestion, metadata extraction, and OPDS serving.
+- **[KOReader](https://github.com/koreader/koreader) (AGPL-3.0)**: Interoperates with KOReader `.sdr/metadata.*.lua` sidecars, `/kosync` progress sync, and the KOReader User Patch API (`koreader/patches/2-anymd-quick-send.lua`).
+- **[OpenlibExtended (`izoreal/OpenlibExtended`)](https://github.com/izoreal/OpenlibExtended) (AGPL-3.0)**: Metadata enrichment cache schema interoperability (`OpenlibExtended` / `metadata_poller.py` outputs).

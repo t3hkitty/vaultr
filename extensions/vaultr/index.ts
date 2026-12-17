@@ -7,6 +7,15 @@ import { SidecarIndex, parseSidecarContent, serializeYamlFrontmatter } from './s
 import { groupDuplicatesByMd5, buildResolutionPlan, selectKeeper } from './dedupe.js';
 import { RcloneCommandBuilder, RcloneRunner } from './rclone.js';
 import { KoofrBrowserView } from './ui.js';
+import { AnyMDService } from './anymd/index.js';
+import { MappingManager } from './mapping/index.js';
+import { DiffMicroextension } from './diff/index.js';
+import {
+  BlinkerSquad,
+  CheesemasterScout,
+  MouserScout,
+  SearchAndRescueCoordinator
+} from './sr/index.js';
 
 export interface VaultrExtensionState {
   enabled: boolean;
@@ -29,6 +38,10 @@ export class VaultrExtension {
 
   private sidecarIndex: SidecarIndex;
   private rcloneRunner: RcloneRunner;
+  private anymdService: AnyMDService | null = null;
+  private mappingManager: MappingManager | null = null;
+  private srCoordinator: SearchAndRescueCoordinator | null = null;
+  private diffExtension: DiffMicroextension | null = null;
   private browserView: KoofrBrowserView | null = null;
   private mountedDomNode: HTMLElement | null = null;
 
@@ -36,6 +49,34 @@ export class VaultrExtension {
     this.host = host;
     this.sidecarIndex = new SidecarIndex((entry) => this.log(entry));
     this.rcloneRunner = new RcloneRunner({}, (entry) => this.log(entry));
+  }
+
+  public init(): void {
+    if (this.diffExtension && this.srCoordinator) {
+      return;
+    }
+    this.anymdService = new AnyMDService();
+    this.mappingManager = new MappingManager();
+    const blinkers = new BlinkerSquad();
+    const cheesemaster = new CheesemasterScout();
+    const mouser = new MouserScout(this.anymdService, cheesemaster);
+    this.srCoordinator = new SearchAndRescueCoordinator(this.mappingManager, blinkers, mouser);
+    this.diffExtension = new DiffMicroextension(this.anymdService, this.srCoordinator);
+  }
+
+  public destroy(): void {
+    this.diffExtension = null;
+    this.srCoordinator = null;
+    this.mappingManager = null;
+    this.anymdService = null;
+  }
+
+  public getDiffExtension(): DiffMicroextension | null {
+    return this.diffExtension;
+  }
+
+  public getSearchAndRescueCoordinator(): SearchAndRescueCoordinator | null {
+    return this.srCoordinator;
   }
 
   /**
@@ -62,6 +103,7 @@ export class VaultrExtension {
       return;
     }
 
+    this.init();
     this.state.enabled = true;
     this.state.mountedSlot = targetSlot;
 
@@ -116,6 +158,7 @@ export class VaultrExtension {
 
     this.mountedDomNode = null;
     this.browserView = null;
+    this.destroy();
     const previousSlot = this.state.mountedSlot;
 
     this.state.enabled = false;
@@ -183,6 +226,14 @@ export * from './dedupe.js';
 export * from './rclone.js';
 export * from './ui.js';
 export * from './sevenZip.js';
+export * from './contracts.js';
+export * from './runner/index.js';
+export * from './research/index.js';
+export * from './mapping/index.js';
+export * from './anymd/index.js';
+export * from './diff/index.js';
+export * from './move/index.js';
+export * from './sr/index.js';
 
 // Default factory entrypoint for AnyMD bundle loader
 export default function createVaultrExtension(host: AnyMDExtensionHost): VaultrExtension {
